@@ -364,14 +364,14 @@ function terminForm(t,isNew){
   <div class="row"><label>Datum<input type="date" name="datum" value="${t.datum}" required></label><label>Uhrzeit<input type="time" name="zeit" value="${t.zeit}" required></label></div>
   <label>Leistung${lsel}</label>
   <div class="row"><label>Dauer (Min.)<input type="number" name="dauer" min="5" step="5" inputmode="numeric" value="${t.dauer}" required></label><label>Einheiten<input type="number" name="einheiten" min="0.25" step="0.25" inputmode="decimal" value="${t.einheiten??1}" required></label></div>
-  ${isNew?`<label class="chk"><input type="checkbox" name="rep"${t.rep===false?'':' checked'}> Jede Woche zur gleichen Zeit wiederholen</label><label>bis einschließlich<input type="date" name="bis" value="${iso(addDays(pISO(t.datum),7*16))}"></label>`:`<label>Status<select name="status">${opts.map(([v,l])=>`<option value="${v}"${v===stat?' selected':''}>${l}</option>`).join('')}</select></label>`}
+  ${isNew?`<label class="chk"><input type="checkbox" name="rep"${t.rep===false?'':' checked'}> Wiederholen</label><label>Rhythmus<select name="iv"><option value="7">jede Woche</option><option value="14">alle 2 Wochen</option></select></label><label>bis einschließlich<input type="date" name="bis" value="${iso(addDays(pISO(t.datum),7*16))}"></label>`:`<label>Status<select name="status">${opts.map(([v,l])=>`<option value="${v}"${v===stat?' selected':''}>${l}</option>`).join('')}</select></label>`}
   ${t.rechnungId?'<p class="note">Dieser Termin ist schon abgerechnet. Änderungen ändern die Rechnung nicht mehr.</p>':''}
   <div class="acts">${!isNew&&!t.rechnungId?`<button type="button" class="btn danger" data-act="delTermin" data-id="${t.id}">Löschen</button>`:''}<span class="sp"></span><button type="button" class="btn ghost" data-act="close">Abbrechen</button><button class="btn">Speichern</button></div></form>`,fd=>{
     const v=Object.fromEntries(fd);if(!v.kindId){toast('Bitte ein Kind wählen');return}
     const base={kindId:v.kindId,zeit:v.zeit,dauer:+v.dauer||45,lid:v.lid,einheiten:+String(v.einheiten).replace(',','.')||1};
     if(isNew){const serie=uid(),k=kind(v.kindId);let d=pISO(v.datum);const bis=v.rep&&v.bis?pISO(v.bis):d;let n=0;const firstTest=isTest(leist(v.lid))&&v.rep;
       const follow=firstTest?(leist(k?.lid)&&!isTest(leist(k.lid))?leist(k.lid):stdL()):null;
-      while(d<=bis&&n<80){S.termine.push({id:uid(),...base,...(follow&&n>0?{lid:follow.id,dauer:follow.dauer,einheiten:follow.einheiten||1}:{}),datum:iso(d),abgesagt:false,ausfall:false,grund:null,serie,rechnungId:null});d=addDays(d,7);n++}
+      while(d<=bis&&n<80){S.termine.push({id:uid(),...base,...(follow&&n>0?{lid:follow.id,dauer:follow.dauer,einheiten:follow.einheiten||1}:{}),datum:iso(d),abgesagt:false,ausfall:false,grund:null,serie,rechnungId:null});d=addDays(d,+v.iv||7);n++}
       toast(n>1?`${n} Termine angelegt${firstTest?' (erster als '+leist(v.lid).name+')':''}`:'Termin angelegt');curDay=pISO(v.datum);
     }else{Object.assign(t,base,{datum:v.datum,abgesagt:v.status!=='ok',ausfall:v.status==='ausfall',grund:v.status==='ok'?null:v.status==='ferien'?'ferien':'abgesagt'});toast('Gespeichert')}
     save();close();render();
