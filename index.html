@@ -201,8 +201,8 @@ const BEREICHE=['Legasthenie','Dyskalkulie','Legasthenie & Dyskalkulie'];
 const HINWEISE={k19:'Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.',n21:'Die Leistung ist gemäß § 4 Nr. 21 UStG von der Umsatzsteuer befreit.'};
 const DEMO_IBAN='DE00 0000 0000 0000 0000 00';
 
-function blank(){const y=new Date().getFullYear();return{ver:4,demo:false,lastBackup:null,
-  settings:{name:'Doris Lutz',titel:'Legasthenie- & Dyskalkulie Training',quali:'Dipl. Legasthenietrainerin EÖDL\nDipl. Dyskalkulietrainerin EÖDL\nDipl. Lerndidaktikerin EÖDL',str:'Austraße 10',ort:'91738 Pfofeld',tel:'09834 1828',mobil:'0175 4859268',mail:'lutzdoris@aol.com',iban:'',bic:'',bank:'VR Bank im südlichen Franken eG',stnr:'',ust:'inkl',ustSatz:19,hinweis:HINWEISE.k19,ziel:14,nrJahr:y,nrNext:1,start:'14:00',ausfall:false,logo:'',briefpapier:true,sndPre:false},
+function blank(){const y=new Date().getFullYear();return{ver:5,demo:false,lastBackup:null,
+  settings:{name:'Doris Lutz',titel:'Legasthenie- & Dyskalkulie Training',quali:'Dipl. Legasthenietrainerin EÖDL\nDipl. Dyskalkulietrainerin EÖDL\nDipl. Lerndidaktikerin EÖDL',str:'Austraße 10',ort:'91738 Pfofeld',tel:'09834 1828',mobil:'0175 4859268',mail:'lutzdoris@aol.com',iban:'',bic:'',bank:'VR Bank im südlichen Franken eG',stnr:'',ust:'inkl',ustSatz:19,hinweis:HINWEISE.k19,ziel:14,nrJahr:2026,nrNext:348,start:'14:00',ausfall:false,logo:'',briefpapier:true,sndPre:false},
   leistungen:[{id:'schule',name:'Trainingseinheit in der Schule',preis:33,dauer:45,einheiten:1},{id:'std',name:'Trainingseinheit',preis:33,dauer:45,einheiten:1},{id:'test',name:'Eingangstest',preis:66,dauer:90,einheiten:1}],kinder:[],termine:[],rechnungen:[]}}
 const isTest=l=>!!l&&/test/i.test(l.name);
 const stdL=()=>S.leistungen.find(l=>!isTest(l))||S.leistungen[0];
@@ -210,24 +210,7 @@ const testL=()=>S.leistungen.find(isTest);
 function migrate(s){const b=blank();s.settings={...b.settings,...s.settings};
   s.leistungen=(s.leistungen||b.leistungen).map(l=>{const n={...l};delete n.art;if(!n.dauer)n.dauer=45;if(!n.einheiten)n.einheiten=1;return n});
   s.kinder=s.kinder||[];s.termine=s.termine||[];s.rechnungen=s.rechnungen||[];
-  s.kinder.forEach(k=>{if(k.aktiv==null)k.aktiv=true});s.termine.forEach(t=>{if(t.einheiten==null)t.einheiten=1});if((s.ver||0)<4){s.settings.briefpapier=true;s.ver=4}return s}
-function demo(){
-  const s=blank();s.demo=true;Object.assign(s.settings,{iban:DEMO_IBAN,start:'13:30',ausfall:true});
-  const VN=['Lena','Jonas','Mia','Paul','Emma','Ben','Hannah','Luis','Sophie','Felix','Marie','Noah','Lea','Elias','Anna','Leon','Clara','Max','Lina','Jakob','Ella','Tim','Nele','Finn','Laura','Moritz','Johanna','Lukas','Ida','David','Greta','Simon','Paula'];
-  const NN=['Müller','Weber','Schneider','Fischer','Meyer','Wagner','Becker','Schulz','Hoffmann','Koch','Bauer','Richter','Klein','Wolf','Schröder','Neumann','Schwarz','Zimmermann','Braun','Krüger','Hofmann','Hartmann','Lange','Schmitt','Werner','Krause','Meier','Lehmann','Schmid','Schulze','Maier','Köhler','Graf'];
-  const ORT=['91710 Gunzenhausen','91738 Pfofeld','91781 Weißenburg','91720 Absberg','91180 Heideck'],STR=['Hauptstraße','Ahornstraße','Bahnhofstraße','Kirchweg','Gartenstraße','Ringstraße'];
-  const SLOT=['13:30','14:15','15:00','15:45','16:30','17:15','18:00','18:45'],PRO=[6,8,5,7,6];
-  const now=new Date(),start=new Date(now.getFullYear(),now.getMonth()-1,1),end=addDays(now,28);let ki=0;
-  PRO.forEach((cnt,wi)=>{for(let j=0;j<cnt;j++,ki++){
-    const nn=NN[ki],lid=j<3?'schule':'std',k={id:uid(),name:VN[ki]+' '+nn,bereich:BEREICHE[ki%3],empf:'Fam. '+nn,str:STR[ki%6]+' '+(ki%17+1),ort:ORT[ki%5],mail:'',satz:ki===5?30:'',notiz:'',aktiv:true,lid};s.kinder.push(k);
-    const wd=wi+1,test=ki%11===4;let d=addDays(start,(wd-start.getDay()+7)%7),first=true,serie=uid(),n=0;
-    while(d<=end){const ab=(ki*7+n)%19===0,tt=first&&test;s.termine.push({id:uid(),kindId:k.id,datum:iso(d),zeit:SLOT[j],dauer:tt?90:45,lid:tt?'test':lid,einheiten:1,abgesagt:ab,ausfall:ab&&ki%2===0,grund:ab?'abgesagt':null,serie,rechnungId:null});first=false;n++;d=addDays(d,7)}
-  }});
-  s.kinder.push({id:uid(),name:'Paula Graf',bereich:'Legasthenie',empf:'Fam. Graf',str:'Kirchweg 4',ort:'91710 Gunzenhausen',mail:'',satz:'',notiz:'Training im Sommer abgeschlossen',aktiv:false,lid:'std'});
-  S=s;s.settings.nrNext=200;const pm=iso(start).slice(0,7);const neu=createInvoices(pm,iso(new Date(now.getFullYear(),now.getMonth(),1)));
-  neu.forEach((r,i)=>{if(i%4)r.bezahlt={datum:iso(new Date(now.getFullYear(),now.getMonth(),Math.min(5,now.getDate()))),quelle:'manuell'}});
-  return s;
-}
+  s.kinder.forEach(k=>{if(k.aktiv==null)k.aktiv=true});s.termine.forEach(t=>{if(t.einheiten==null)t.einheiten=1});if((s.ver||0)<4){s.settings.briefpapier=true}s.ver=5;return s}
 let S;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Achtung: Speichern auf diesem Gerät nicht möglich')}};
 
@@ -255,7 +238,7 @@ const logoSrc=()=>S.settings.logo||'logo.png';
 let logoPre=new Image();
 
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
-S=S&&S.settings&&(!S.demo||S.ver>=3)?migrate(S):demo();
+S=S&&S.settings&&!S.demo?migrate(S):blank();
 save();logoPre.src=logoSrc();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 
@@ -288,7 +271,7 @@ V.kalender=()=>{
 function klist(){const q=ksuche.trim().toLowerCase();
   const list=S.kinder.filter(k=>(kalle||k.aktiv!==false)&&(!q||(k.name+' '+k.empf+' '+k.ort).toLowerCase().includes(q))).sort((a,b)=>(b.aktiv!==false)-(a.aktiv!==false)||byName(a,b));
   if(!list.length)return`<div class="empty">${S.kinder.length?'Kein Kind gefunden.':'Tippe auf „+ Kind anlegen“, um das erste Kind mit Rechnungsadresse zu hinterlegen.'}</div>`;
-  return`<div class="cards">${list.map(k=>{const f=festerTermin(k),l=leist(k.lid);return`<button class="card${k.aktiv===false?' end':''}" data-act="editKind" data-id="${k.id}"><b>${esc(k.name)}</b><span class="tag">${esc(k.bereich)}</span><span>${esc(k.empf)}<br>${esc(k.str)}<br>${esc(k.ort)}</span><span class="muted">${k.aktiv===false?'Training beendet':(f?'Nächster Termin: '+f:'Kein Termin geplant')+(l?' · '+esc(l.name):'')}${k.satz!==''&&k.satz!=null?' · eigener Satz '+eur(k.satz):''}</span></button>`}).join('')}</div>`}
+  return`<div class="cards">${list.map(k=>{const f=festerTermin(k),l=leist(k.lid);return`<button class="card${k.aktiv===false?' end':''}" data-act="editKind" data-id="${k.id}"><b>${esc(k.name)}</b><span class="tag">${esc(k.bereich)}</span><span>${esc(k.empf)}<br>${k.str||k.ort?esc(k.str)+'<br>'+esc(k.ort):'<i style="color:#c0392b">Adresse fehlt noch</i>'}</span><span class="muted">${k.aktiv===false?'Training beendet':(f?'Nächster Termin: '+f:'Kein Termin geplant')+(l?' · '+esc(l.name):'')}${k.satz!==''&&k.satz!=null?' · eigener Satz '+eur(k.satz):''}</span></button>`}).join('')}</div>`}
 V.kinder=()=>{const n=S.kinder.filter(k=>k.aktiv!==false).length,e=S.kinder.length-n;
   return`<div class="bar"><h2>Kinder</h2><span class="muted">${n} im Training${e?` · ${e} beendet`:''}</span><span class="sp"></span><button class="btn" data-act="editKind">+ Kind anlegen</button></div>
   <div class="tools"><input type="search" id="ksuche" placeholder="Suchen: Kind, Eltern oder Ort" value="${esc(ksuche)}" aria-label="Kinder suchen">${e?`<label class="chk"><input type="checkbox" data-chg="kalle"${kalle?' checked':''}> Beendete anzeigen</label>`:''}</div><div id="klist">${klist()}</div>`};
