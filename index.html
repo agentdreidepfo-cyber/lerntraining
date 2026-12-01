@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Lerntraining">
 <meta name="theme-color" content="#35388f">
 <link rel="apple-touch-icon" href="icon.png">
@@ -212,6 +211,10 @@ function migrate(s){const b=blank();s.settings={...b.settings,...s.settings};
   s.kinder=s.kinder||[];s.termine=s.termine||[];s.rechnungen=s.rechnungen||[];
   s.kinder.forEach(k=>{if(k.aktiv==null)k.aktiv=true});s.termine.forEach(t=>{if(t.einheiten==null)t.einheiten=1});if((s.ver||0)<4){s.settings.briefpapier=true}s.ver=5;return s}
 let S;
+function extendSeries(){const hor=iso(addDays(new Date(),182));let n=0;const last={};
+  S.termine.forEach(t=>{if(t.offen&&t.serie&&(!last[t.serie]||t.datum>last[t.serie].datum))last[t.serie]=t});
+  Object.values(last).forEach(l=>{const k=S.kinder.find(x=>x.id===l.kindId);if(!k||k.aktiv===false)return;const iv=l.iv||7;let d=addDays(pISO(l.datum),iv);
+    while(iso(d)<=hor){S.termine.push({id:uid(),kindId:l.kindId,datum:iso(d),zeit:l.zeit,dauer:l.dauer,lid:l.lid,einheiten:l.einheiten,abgesagt:false,ausfall:false,grund:null,serie:l.serie,offen:true,iv,rechnungId:null});d=addDays(d,iv);n++}});return n}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Achtung: Speichern auf diesem Gerät nicht möglich')}};
 
 const kind=id=>S.kinder.find(k=>k.id===id);
@@ -239,7 +242,7 @@ let logoPre=new Image();
 
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
 S=S&&S.settings&&!S.demo?migrate(S):blank();
-save();logoPre.src=logoSrc();
+extendSeries();save();logoPre.src=logoSrc();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 
 let tab='kalender',calView='tag',curDay=workday(new Date()),ksuche='',kalle=false,selMonth=(()=>{const d=new Date();if(d.getDate()<=10)d.setMonth(d.getMonth()-1,1);return iso(d).slice(0,7)})(),match=null;
@@ -364,15 +367,15 @@ function terminForm(t,isNew){
   <div class="row"><label>Datum<input type="date" name="datum" value="${t.datum}" required></label><label>Uhrzeit<input type="time" name="zeit" value="${t.zeit}" required></label></div>
   <label>Leistung${lsel}</label>
   <div class="row"><label>Dauer (Min.)<input type="number" name="dauer" min="5" step="5" inputmode="numeric" value="${t.dauer}" required></label><label>Einheiten<input type="number" name="einheiten" min="0.25" step="0.25" inputmode="decimal" value="${t.einheiten??1}" required></label></div>
-  ${isNew?`<label class="chk"><input type="checkbox" name="rep"${t.rep===false?'':' checked'}> Wiederholen</label><label>Rhythmus<select name="iv"><option value="7">jede Woche</option><option value="14">alle 2 Wochen</option></select></label><label>bis einschließlich<input type="date" name="bis" value="${iso(addDays(pISO(t.datum),7*16))}"></label>`:`<label>Status<select name="status">${opts.map(([v,l])=>`<option value="${v}"${v===stat?' selected':''}>${l}</option>`).join('')}</select></label>`}
+  ${isNew?`<label class="chk"><input type="checkbox" name="rep"${t.rep===false?'':' checked'}> Wiederholen</label><label>Rhythmus<select name="iv"><option value="7">jede Woche</option><option value="14">alle 2 Wochen</option></select></label><label class="chk"><input type="checkbox" name="open" checked onchange="this.form.bis.parentElement.hidden=this.checked"> Unbegrenzt (Ende noch offen)</label><label hidden>bis einschließlich<input type="date" name="bis" value="${iso(addDays(pISO(t.datum),7*16))}"></label>`:`<label>Status<select name="status">${opts.map(([v,l])=>`<option value="${v}"${v===stat?' selected':''}>${l}</option>`).join('')}</select></label>`}
   ${t.rechnungId?'<p class="note">Dieser Termin ist schon abgerechnet. Änderungen ändern die Rechnung nicht mehr.</p>':''}
   <div class="acts">${!isNew&&!t.rechnungId?`<button type="button" class="btn danger" data-act="delTermin" data-id="${t.id}">Löschen</button>`:''}<span class="sp"></span><button type="button" class="btn ghost" data-act="close">Abbrechen</button><button class="btn">Speichern</button></div></form>`,fd=>{
     const v=Object.fromEntries(fd);if(!v.kindId){toast('Bitte ein Kind wählen');return}
     const base={kindId:v.kindId,zeit:v.zeit,dauer:+v.dauer||45,lid:v.lid,einheiten:+String(v.einheiten).replace(',','.')||1};
-    if(isNew){const serie=uid(),k=kind(v.kindId);let d=pISO(v.datum);const bis=v.rep&&v.bis?pISO(v.bis):d;let n=0;const firstTest=isTest(leist(v.lid))&&v.rep;
+    if(isNew){const serie=uid(),k=kind(v.kindId);let d=pISO(v.datum);const offen=!!(v.rep&&v.open),iv=+v.iv||7;const bis=offen?addDays(d,182):v.rep&&v.bis?pISO(v.bis):d;let n=0;const firstTest=isTest(leist(v.lid))&&v.rep;
       const follow=firstTest?(leist(k?.lid)&&!isTest(leist(k.lid))?leist(k.lid):stdL()):null;
-      while(d<=bis&&n<80){S.termine.push({id:uid(),...base,...(follow&&n>0?{lid:follow.id,dauer:follow.dauer,einheiten:follow.einheiten||1}:{}),datum:iso(d),abgesagt:false,ausfall:false,grund:null,serie,rechnungId:null});d=addDays(d,+v.iv||7);n++}
-      toast(n>1?`${n} Termine angelegt${firstTest?' (erster als '+leist(v.lid).name+')':''}`:'Termin angelegt');curDay=pISO(v.datum);
+      while(d<=bis&&n<80){S.termine.push({id:uid(),...base,...(follow&&n>0?{lid:follow.id,dauer:follow.dauer,einheiten:follow.einheiten||1}:{}),datum:iso(d),abgesagt:false,ausfall:false,grund:null,serie,...(offen?{offen:true,iv}:{}),rechnungId:null});d=addDays(d,iv);n++}
+      toast(offen?'Fester Termin angelegt (läuft unbegrenzt weiter)':n>1?`${n} Termine angelegt${firstTest?' (erster als '+leist(v.lid).name+')':''}`:'Termin angelegt');curDay=pISO(v.datum);
     }else{Object.assign(t,base,{datum:v.datum,abgesagt:v.status!=='ok',ausfall:v.status==='ausfall',grund:v.status==='ok'?null:v.status==='ferien'?'ferien':'abgesagt'});toast('Gespeichert')}
     save();close();render();
   });
@@ -395,7 +398,7 @@ function kindForm(k){
   <div class="row"><label>E-Mail (optional)<input type="email" name="mail" value="${esc(k.mail)}" autocomplete="off"></label></div>
   <label>Notiz<textarea name="notiz">${esc(k.notiz)}</textarea></label>
   ${isNew?'':`<label class="chk"><input type="checkbox" name="aktiv"${k.aktiv!==false?' checked':''}> Training läuft noch</label>`}
-  <div class="acts">${!isNew&&!hasInv?`<button type="button" class="btn danger" data-act="delKind" data-id="${k.id}">Löschen</button>`:''}<span class="sp"></span><button type="button" class="btn ghost" data-act="close">Abbrechen</button><button class="btn">Speichern</button></div></form>`,fd=>{
+  <div class="acts">${!isNew&&!hasInv?`<button type="button" class="btn danger" data-act="delKind" data-id="${k.id}">Löschen</button>`:''}<span class="sp"></span>${!isNew&&k.aktiv!==false?`<button type="button" class="btn" style="background:#e8743b" data-act="endKind" data-id="${k.id}">Training beenden</button>`:''}<button type="button" class="btn ghost" data-act="close">Abbrechen</button><button class="btn">Speichern</button></div></form>`,fd=>{
     const v=Object.fromEntries(fd);
     if(isNew){const nk={id:uid(),...v,aktiv:true};S.kinder.push(nk);save();render();
       ask(`${esc(nk.name)} ist angelegt.`,[{label:'Festen Termin eintragen',fn:()=>terminForm(newTerminDefaults(iso(curDay),nk.id),true)},{label:'Später',cls:'ghost'}],'Soll gleich der wöchentliche Termin eingetragen werden? Der erste Termin wird als Eingangstest vorgeschlagen.');return}
@@ -484,10 +487,13 @@ const A={
   ferienUndo:()=>{const f=$('#f');markFerien(f.von.value,f.bis.value,true)},
   newTermin:d=>terminForm(newTerminDefaults(d.date,''),true),
   editTermin:d=>{const t=S.termine.find(x=>x.id===d.id);t&&terminForm(t,false)},
-  delTermin:d=>{const t=S.termine.find(x=>x.id===d.id);const del=all=>{S.termine=S.termine.filter(x=>x.id!==t.id&&!(all&&t.serie&&x.serie===t.serie&&x.datum>=t.datum&&!x.rechnungId));save();render();toast('Gelöscht')};
+  delTermin:d=>{const t=S.termine.find(x=>x.id===d.id);const del=all=>{S.termine=S.termine.filter(x=>x.id!==t.id&&!(all&&t.serie&&x.serie===t.serie&&x.datum>=t.datum&&!x.rechnungId));if(all&&t.serie)S.termine.forEach(x=>{if(x.serie===t.serie)x.offen=false});save();render();toast('Gelöscht')};
     const serie=t.serie&&S.termine.some(x=>x.serie===t.serie&&x.id!==t.id&&x.datum>t.datum);
     ask('Termin löschen?',[{label:'Nur diesen Termin',cls:'danger',fn:()=>del(false)},...(serie?[{label:'Diesen und alle folgenden',cls:'danger',fn:()=>del(true)}]:[]),{label:'Abbrechen',cls:'ghost'}],serie?'Tipp: Für einzelne Absagen lieber „Abgesagt“ nutzen, für Urlaub „Ferien / frei“.':'')},
   editKind:d=>kindForm(d.id?kind(d.id):null),
+  endKind:d=>{const k=kind(d.id);modal(`<h3>Training von ${esc(k.name)} beenden</h3><form id="f"><label>Letzter Termin am<input type="date" name="bis" value="${today()}" required></label><p class="muted">Alle späteren Termine werden entfernt. Gehaltene Termine und Rechnungen bleiben erhalten.</p><div class="acts"><button type="button" class="btn ghost" data-act="close">Abbrechen</button><button class="btn danger">Beenden</button></div></form>`,fd=>{
+    const b=fd.get('bis'),fut=S.termine.filter(t=>t.kindId===k.id&&t.datum>b&&!t.rechnungId);
+    S.termine=S.termine.filter(t=>!fut.includes(t));S.termine.forEach(t=>{if(t.kindId===k.id)t.offen=false});k.aktiv=false;save();close();render();toast(`Training beendet · ${fut.length} Termine entfernt`)})},
   delKind:d=>ask('Kind und alle offenen Termine löschen?',[{label:'Löschen',cls:'danger',fn:()=>{S.kinder=S.kinder.filter(k=>k.id!==d.id);S.termine=S.termine.filter(t=>t.kindId!==d.id);save();render();toast('Gelöscht')}},{label:'Abbrechen',cls:'ghost'}],'Wenn das Training nur beendet ist, besser den Haken „Training läuft noch“ entfernen.'),
   makeInv:()=>{const neu=createInvoices(selMonth,today());save();render();ask(`${neu.length} Rechnung${neu.length>1?'en':''} für ${monatName(selMonth)} erstellt.`,[{label:'Jetzt drucken',fn:()=>doPrint(neu.map(invHTML).join(''))},{label:'Später',cls:'ghost'}])},
   printMonth:()=>doPrint(S.rechnungen.filter(r=>r.monat===selMonth).sort((a,b)=>a.nr.localeCompare(b.nr)).map(invHTML).join('')),
