@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Lerntraining">
 <meta name="theme-color" content="#35388f">
 <link rel="apple-touch-icon" href="icon.png">
@@ -427,9 +428,49 @@ function remHTML(r){const s=S.settings,bis=de(iso(addDays(new Date(),10)));
   `<p>Guten Tag,</p><p>im Alltag rutscht so etwas schnell einmal durch: Für die folgende Rechnung habe ich noch keinen Zahlungseingang gefunden.</p>
   <table class="ip"><thead><tr><th>Rechnung</th><th>vom</th><th>Leistung</th><th>Betrag</th></tr></thead><tbody><tr><td>${r.nr}</td><td>${de(r.datum)}</td><td>Lerntraining ${esc(r.kname)}, ${monatName(r.monat)}</td><td class="num">${eur(r.summe)}</td></tr></tbody></table>
   <p style="margin-top:5mm">Bitte überweisen Sie den Betrag bis zum <b>${bis}</b> und geben Sie die Rechnungsnummer <b>${r.nr}</b> an. Falls Sie bereits bezahlt haben, betrachten Sie dieses Schreiben bitte als gegenstandslos.</p><p>Herzliche Grüße<br>${esc(s.name)}</p>`)}
-function doPrint(html){const p=$('#print');p.innerHTML=html;const imgs=[...p.querySelectorAll('img')];const go=()=>{try{window.print()}catch(e){}if(inFrame)toast('In der Vorschau ist Drucken gesperrt – in der fertigen App öffnet sich hier der Druckdialog.')};
+const usePdf=standalone||/iPad|iPhone/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)||/[?&]pdf=1/.test(location.search);
+const WIN={'€':128,'‚':130,'„':132,'…':133,'‘':145,'’':146,'“':147,'”':148,'•':149,'–':150,'—':151};
+function pdfStr(t){let o='';for(const ch of t.normalize('NFC')){let c=WIN[ch]??ch.charCodeAt(0);if(c>255)c=63;const x=String.fromCharCode(c);o+=x==='\\'||x==='('||x===')'?'\\'+x:x}return'('+o+')'}
+const rgb=c=>{const m=(c||'').match(/[\d.]+/g);return m?{r:m[0]/255,g:m[1]/255,b:m[2]/255,a:m[3]==null?1:+m[3]}:null};
+const f3=n=>(Math.round(n*100)/100).toString();
+function htmlToPdf(html){
+  const box=document.createElement('div');box.style.cssText='position:absolute;left:-3000px;top:0;width:210mm';box.innerHTML=html;document.body.appendChild(box);
+  const imgs=[],pages=[];
+  box.querySelectorAll('.inv').forEach(inv=>{const R=inv.getBoundingClientRect(),k=595.28/R.width,X=x=>f3((x-R.left)*k),Y=y=>f3(841.89-(y-R.top)*k);let g='';
+    const col=(c,op)=>`${f3(c.r)} ${f3(c.g)} ${f3(c.b)} ${op}\n`;
+    inv.querySelectorAll('*').forEach(el=>{const cs=getComputedStyle(el);if(cs.display==='none'||cs.visibility==='hidden')return;const b=el.getBoundingClientRect();if(!b.width&&!b.height)return;
+      if(el.classList.contains('band')){const t=15/297*R.height/2*2/2;let i=0;g+=col(rgb('rgb(224,90,76)'),'rg')+`${X(b.left)} ${Y(b.bottom)} ${f3(b.width*k)} ${f3(b.height*k)} re f\n`+col(rgb('rgb(53,56,143)'),'rg');
+        const s=b.width/14;for(let yy=0;yy*s<b.height;yy++)for(let xx=0;xx*s<b.width;xx++)if((xx+yy)%2)g+=`${X(b.left+xx*s)} ${Y(Math.min(b.bottom,b.top+(yy+1)*s))} ${f3(s*k)} ${f3(Math.min(s,b.height-yy*s)*k)} re f\n`;return}
+      const bg=rgb(cs.backgroundColor);if(bg&&bg.a>0&&el!==inv)g+=col(bg,'rg')+`${X(b.left)} ${Y(b.bottom)} ${f3(b.width*k)} ${f3(b.height*k)} re f\n`;
+      [['Top',b.left,b.top,b.right,b.top],['Bottom',b.left,b.bottom,b.right,b.bottom],['Left',b.left,b.top,b.left,b.bottom],['Right',b.right,b.top,b.right,b.bottom]].forEach(([s,x1,y1,x2,y2])=>{const w=parseFloat(cs['border'+s+'Width']);if(w>0&&cs['border'+s+'Style']!=='none'){const c=rgb(cs['border'+s+'Color']);g+=col(c,'RG')+`${f3(w*k)} w ${X(x1)} ${Y(y1)} m ${X(x2)} ${Y(y2)} l S\n`}});
+      if(el.tagName==='IMG'){const src=el.src===logoPre.src||el.getAttribute('src')===logoSrc()?logoPre:el;if(src.naturalWidth){const cv=document.createElement('canvas');cv.width=src.naturalWidth;cv.height=src.naturalHeight;const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(src,0,0);
+        imgs.push({w:cv.width,h:cv.height,d:atob(cv.toDataURL('image/jpeg',.92).split(',')[1])});g+=`q ${f3(b.width*k)} 0 0 ${f3(b.height*k)} ${X(b.left)} ${Y(b.bottom)} cm /Im${imgs.length} Do Q\n`}}
+    });
+    const tw=document.createTreeWalker(inv,NodeFilter.SHOW_TEXT);let n;
+    while(n=tw.nextNode()){const p=n.parentElement,cs=getComputedStyle(p);if(cs.visibility==='hidden'||!p.getClientRects().length)continue;
+      const fs=parseFloat(cs.fontSize),bold=+cs.fontWeight>=600||cs.fontWeight==='bold',c=rgb(cs.color),re=/\S+/g;let m,run=null;const out=[];
+      while(m=re.exec(n.data)){const rg=document.createRange();rg.setStart(n,m.index);rg.setEnd(n,m.index+m[0].length);const r=rg.getClientRects()[0];if(!r)continue;
+        if(run&&Math.abs(r.top-run.top)<1)run.e=m.index+m[0].length;else{run&&out.push(run);run={s:m.index,e:m.index+m[0].length,left:r.left,top:r.top,h:r.height}}}
+      run&&out.push(run);
+      out.forEach(o=>{const base=o.top+(o.h-1.117*fs)/2+.905*fs;g+=col(c,'rg')+`BT /F${bold?2:1} ${f3(fs*k)} Tf ${X(o.left)} ${Y(base)} Td ${pdfStr(n.data.slice(o.s,o.e).replace(/\s+/g,' '))} Tj ET\n`})}
+    pages.push(g)});
+  box.remove();
+  const ob=[];const add=s=>{ob.push(s);return ob.length};
+  add('<< /Type /Catalog /Pages 2 0 R >>');add('');add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+  const imRef=imgs.map(im=>add(`<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.d.length} >>\nstream\n${im.d}\nendstream`));
+  const xo=imRef.length?`/XObject << ${imRef.map((r,i)=>`/Im${i+1} ${r} 0 R`).join(' ')} >>`:'';
+  const kids=pages.map(c=>{const cr=add(`<< /Length ${c.length} >>\nstream\n${c}endstream`);return add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> ${xo} >> /Contents ${cr} 0 R >>`)});
+  ob[1]=`<< /Type /Pages /Kids [${kids.map(k=>k+' 0 R').join(' ')}] /Count ${kids.length} >>`;
+  let s='%PDF-1.4\n%\xe2\xe3\xcf\xd3\n';const off=[];ob.forEach((o,i)=>{off.push(s.length);s+=`${i+1} 0 obj\n${o}\nendobj\n`});
+  const xr=s.length;s+=`xref\n0 ${ob.length+1}\n0000000000 65535 f \n`+off.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${ob.length+1} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`;
+  const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i)&255;return u}
+function sharePdf(html){let u;try{u=htmlToPdf(html)}catch(e){toast('PDF konnte nicht erstellt werden');return false}
+  const n=($('#print .inv')?'':'')+'Rechnungen-'+today()+'.pdf',file=new File([u],n,{type:'application/pdf'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:n}).catch(()=>{});return true}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=n;document.body.appendChild(a);a.click();a.remove();return true}
+function doPrint(html){if(usePdf&&!inFrame&&sharePdf(html))return;const p=$('#print');p.innerHTML=html;const imgs=[...p.querySelectorAll('img')];const go=()=>{try{window.print()}catch(e){}if(inFrame)toast('In der Vorschau ist Drucken gesperrt – in der fertigen App öffnet sich hier der Druckdialog.')};
   if(imgs.every(i=>i.complete))go();else Promise.all(imgs.map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r}))).then(go)}
-function showInv(r){modal(`<h3>Rechnung ${r.nr} · ${esc(r.kname)}</h3><div class="sheetwrap" id="sw">${invHTML(r)}</div><div class="acts"><button class="btn danger" data-act="storno" data-id="${r.id}">Stornieren</button><span class="sp"></span>${overdue(r)?`<button class="btn ghost" data-act="remind" data-id="${r.id}">Erinnerung drucken</button>`:''}<button class="btn ghost" data-act="close">Schließen</button><button class="btn" data-act="printOne" data-id="${r.id}">Drucken</button></div>${standalone?'<p class="muted" style="font-size:14px">Falls sich kein Druckfenster öffnet: die App einmal in Safari öffnen und dort drucken.</p>':''}`,null,true);
+function showInv(r){modal(`<h3>Rechnung ${r.nr} · ${esc(r.kname)}</h3><div class="sheetwrap" id="sw">${invHTML(r)}</div><div class="acts"><button class="btn danger" data-act="storno" data-id="${r.id}">Stornieren</button><span class="sp"></span>${overdue(r)?`<button class="btn ghost" data-act="remind" data-id="${r.id}">Erinnerung drucken</button>`:''}<button class="btn ghost" data-act="close">Schließen</button><button class="btn" data-act="printOne" data-id="${r.id}">Drucken</button></div>${usePdf?'<p class="muted" style="font-size:14px">„Drucken“ erstellt ein PDF – im nächsten Fenster auf „Drucken“ tippen.</p>':''}`,null,true);
   const sw=$('#sw'),inv=sw.querySelector('.inv');inv.style.zoom=Math.min(1,(sw.clientWidth-16)/794)}
 
 function parseCSV(txt){txt=txt.replace(/^﻿/,'');const head=txt.split(/\r?\n/).slice(0,20).join('\n');const cnt=c=>head.split(c).length;const d=[';','\t',','].sort((a,b)=>cnt(b)-cnt(a))[0];
